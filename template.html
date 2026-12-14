@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ciné Toulouse · séances & ressorties</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --night: #120e24;
+    --panel: #1f1838;
+    --ink: #07050f;
+    --popcorn: #ffd23f;
+    --ketchup: #ff4b3e;
+    --lalaland: #7b6cff;
+    --mint: #3fe0b0;
+    --text: #f4f0ff;
+    --muted: #a99fcf;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    color: var(--text);
+    font: 15px/1.4 Inter, system-ui, sans-serif;
+    /* ciel de nuit façon Griffith Observatory + trame BD */
+    background:
+      radial-gradient(circle at 1px 1px, rgba(255,255,255,.06) 1px, transparent 0) 0 0 / 14px 14px,
+      radial-gradient(ellipse at 20% -10%, #3b2a8a 0%, transparent 55%),
+      radial-gradient(ellipse at 90% 10%, #6b1f4f 0%, transparent 45%),
+      var(--night);
+    background-attachment: fixed;
+    min-height: 100vh;
+  }
+  h1, h2, .bangers { font-family: Bangers, Impact, sans-serif; letter-spacing: .04em; font-weight: 400; }
+
+  /* ---------- En-tête façon fronton de cinéma ---------- */
+  header { text-align: center; padding: 28px 16px 8px; }
+  .marquee {
+    display: inline-block;
+    padding: 14px 34px 10px;
+    background: var(--ketchup);
+    border: 4px solid var(--ink);
+    border-radius: 14px;
+    box-shadow: 8px 8px 0 var(--ink);
+    transform: rotate(-1.5deg);
+    position: relative;
+  }
+  .marquee::before, .marquee::after {
+    /* ampoules qui clignotent */
+    content: "";
+    position: absolute; left: 10px; right: 10px; height: 8px;
+    background: radial-gradient(circle, var(--popcorn) 3px, transparent 4px) 0 0 / 18px 8px repeat-x;
+    animation: blink 1.2s steps(2) infinite;
+  }
+  .marquee::before { top: 4px; }
+  .marquee::after { bottom: 4px; animation-delay: .6s; }
+  @keyframes blink { 50% { opacity: .35; } }
+  h1 {
+    margin: 0;
+    font-size: clamp(42px, 8vw, 78px);
+    line-height: 1;
+    color: var(--popcorn);
+    text-shadow: 3px 3px 0 var(--ink), 6px 6px 0 rgba(0,0,0,.35);
+  }
+  .tagline { margin: 18px 0 0; color: var(--muted); }
+  .tagline b { color: var(--popcorn); }
+
+  /* ---------- Filtres ---------- */
+  .filters {
+    position: sticky; top: 0; z-index: 5;
+    margin: 18px auto 0; max-width: 1180px;
+    padding: 12px 16px;
+    background: rgba(18, 14, 36, .92);
+    backdrop-filter: blur(8px);
+    border-bottom: 3px solid var(--ink);
+    display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center;
+  }
+  .group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .group > span { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-right: 2px; }
+  .chip {
+    font: 600 13px Inter, sans-serif;
+    color: var(--text);
+    background: var(--panel);
+    border: 2px solid var(--ink);
+    border-radius: 999px;
+    padding: 5px 12px;
+    cursor: pointer;
+    box-shadow: 2px 2px 0 var(--ink);
+    transition: transform .08s;
+  }
+  .chip:hover { transform: translateY(-1px); }
+  .chip[aria-pressed="true"] { background: var(--popcorn); color: var(--ink); }
+  .chip:focus-visible, input:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
+  input[type="search"] {
+    font: 14px Inter, sans-serif; color: var(--text);
+    background: var(--panel); border: 2px solid var(--ink); border-radius: 999px;
+    padding: 6px 14px; min-width: 200px;
+  }
+  .count { margin-left: auto; color: var(--muted); font-size: 13px; }
+
+  /* ---------- Sections ---------- */
+  main { max-width: 1180px; margin: 0 auto; padding: 8px 16px 60px; }
+  h2 { font-size: 40px; margin: 34px 0 2px; color: var(--text); text-shadow: 3px 3px 0 var(--ink); }
+  h2 .emoji { font-family: initial; }
+  .wink { margin: 0 0 16px; color: var(--muted); font-style: italic; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 22px; }
+
+  /* ---------- Carte film = case de BD ---------- */
+  .card {
+    display: grid; grid-template-columns: 110px 1fr; gap: 14px;
+    background: var(--panel);
+    border: 3px solid var(--ink);
+    border-radius: 14px;
+    box-shadow: 6px 6px 0 var(--ink);
+    padding: 12px;
+    position: relative;
+  }
+  .card.rerelease { border-color: var(--popcorn); box-shadow: 6px 6px 0 var(--ketchup); }
+  .poster {
+    width: 110px; aspect-ratio: 2 / 3; object-fit: cover;
+    border-radius: 8px; border: 2px solid var(--ink); background: #2c2350;
+    display: flex; align-items: center; justify-content: center; font-size: 40px;
+  }
+  .card h3 { margin: 2px 0 6px; font-size: 18px; line-height: 1.2; font-weight: 800; }
+  .badges { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+  .badge {
+    font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em;
+    padding: 2px 7px; border-radius: 5px; border: 2px solid var(--ink); color: var(--ink);
+    background: var(--mint);
+  }
+  .badge.year { background: var(--popcorn); transform: rotate(-3deg); }
+  .badge.event { background: var(--ketchup); color: #fff; }
+  .badge.fmt { background: var(--lalaland); color: #fff; }
+
+  .day { margin-top: 6px; }
+  .day-name { font-size: 12px; font-weight: 800; color: var(--popcorn); text-transform: capitalize; }
+  .seances { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 3px; }
+  .seance {
+    display: inline-flex; gap: 5px; align-items: baseline;
+    font-size: 12px; text-decoration: none; color: var(--text);
+    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14);
+    border-radius: 7px; padding: 3px 7px;
+  }
+  a.seance:hover { background: var(--popcorn); color: var(--ink); }
+  .seance b { font-size: 13px; }
+  .seance .v { opacity: .75; }
+  .seance .f { color: var(--mint); font-weight: 700; }
+  a.seance:hover .f { color: var(--ink); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; border: 1px solid var(--ink); }
+  details summary { cursor: pointer; color: var(--muted); font-size: 12px; margin-top: 6px; }
+
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .legend span { display: inline-flex; gap: 5px; align-items: center; }
+  .empty { text-align: center; padding: 50px 10px; color: var(--muted); font-size: 18px; }
+  footer { text-align: center; color: var(--muted); font-size: 13px; padding: 0 16px 30px; }
+
+  @media (max-width: 520px) {
+    .grid { grid-template-columns: 1fr; }
+    .card { grid-template-columns: 80px 1fr; }
+    .poster { width: 80px; }
+    .count { margin-left: 0; }
+    .filters { position: static; }  /* collée en haut, elle mangerait tout l'écran du téléphone */
+  }
+  @media (prefers-reduced-motion: reduce) { .marquee::before, .marquee::after { animation: none; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="marquee"><h1>🍿 Ciné Toulouse</h1></div>
+  <p class="tagline">Toutes les séances de <b>Pathé Labège</b>, <b>Pathé Wilson</b> et <b>UGC Montaudran</b>. Plus jamais un La La Land raté au hasard.</p>
+  <div class="legend" style="justify-content:center" id="legend"></div>
+</header>
+
+<nav class="filters" aria-label="Filtres">
+  <div class="group" id="f-kind"><span>Quoi</span></div>
+  <div class="group" id="f-cinema"><span>Où</span></div>
+  <div class="group" id="f-lang"><span>Langue</span></div>
+  <div class="group" id="f-format"><span>Format</span></div>
+  <div class="group" id="f-period"><span>Quand</span></div>
+  <input type="search" id="search" placeholder="Chercher un film… (say my name)" aria-label="Chercher un film">
+  <div class="count" id="count"></div>
+</nav>
+
+<main id="main"></main>
+<footer id="footer"></footer>
+
+<script>
+const DATA = /*DATA*/null;
+
+// Couleur de pastille par cinéma
+const CINEMAS = {
+  "Pathé Labège": "#ffd23f",
+  "Pathé Wilson": "#ff4b3e",
+  "UGC Montaudran": "#7b6cff",
+};
+// Étiquettes qui font d'une séance un "événement" (pas un film classique)
+const EVENT_WORDS = ["Avant-première", "Théâtre", "Ballet", "Opéra", "Concert"];
+const FORMATS = ["IMAX", "4DX", "Dolby Cinema", "3D"];
+
+// État des filtres : un ensemble vide = pas de filtre
+const state = { kind: "all", cinemas: new Set(), lang: "all", formats: new Set(), days: 30, query: "" };
+
+// ---------- Outils ----------
+const today = DATA.generated;
+function addDays(iso, n) {
+  const d = new Date(iso + "T12:00:00");
+  d.setDate(d.getDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+function dayLabel(iso) {
+  if (iso === today) return "Aujourd'hui";
+  if (iso === addDays(today, 1)) return "Demain";
+  return new Date(iso + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "short" });
+}
+function escapeHtml(text) {
+  return String(text ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function isEvent(showing) {
+  return EVENT_WORDS.some(word => (showing.event || "").includes(word));
+}
+// "VF/VOST" = séance sans horaire publié : on ne connaît pas encore la langue, elle passe les deux filtres
+function matchesLang(version) {
+  if (state.lang === "all") return true;
+  return version.split("/").some(v => v.startsWith(state.lang));
+}
+
+// ---------- Filtrage ----------
+// Heure locale au format "AAAA-MM-JJ HH:MM", comme les séances, pour masquer celles déjà passées
+const now = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16).replace("T", " ");
+
+function showingMatches(showing) {
+  if (showing.time.length > 10 && showing.time < now) return false;
+  if (state.cinemas.size && !state.cinemas.has(showing.cinema)) return false;
+  if (!matchesLang(showing.version)) return false;
+  if (showing.time.slice(0, 10) > addDays(today, state.days)) return false;
+  if (state.formats.size) {
+    const classic = showing.formats.length === 0 && state.formats.has("Classique");
+    if (!classic && !showing.formats.some(f => state.formats.has(f))) return false;
+  }
+  return true;
+}
+function filmMatches(film, showings) {
+  if (!showings.length) return false;
+  if (state.query && !film.title.toLowerCase().includes(state.query)) return false;
+  if (state.kind === "rerelease") return film.rerelease;
+  if (state.kind === "new") return !film.rerelease;
+  if (state.kind === "event") return showings.some(isEvent);
+  return true;
+}
+
+// ---------- Affichage ----------
+function showingHtml(s) {
+  const hour = s.time.length > 10 ? s.time.slice(11, 16) : "horaire à venir";
+  const formats = s.formats.map(f => `<span class="f">${escapeHtml(f)}</span>`).join("");
+  const inner = `<span class="dot" style="background:${CINEMAS[s.cinema] || "#fff"}" title="${escapeHtml(s.cinema)}"></span>`
+    + `<b>${hour}</b><span class="v">${escapeHtml(s.version)}</span>${formats}`;
+  const title = `${s.cinema}${s.room ? " · " + s.room : ""}${s.event ? " · " + s.event : ""}`;
+  return s.link
+    ? `<a class="seance" href="${escapeHtml(s.link)}" target="_blank" rel="noopener" title="${escapeHtml(title)} — réserver">${inner}</a>`
+    : `<span class="seance" title="${escapeHtml(title)}">${inner}</span>`;
+}
+
+function cardHtml(film, showings) {
+  // 1. Badges : année de ressortie, formats et événements présents dans les séances filtrées
+  const badges = [];
+  if (film.rerelease) badges.push(`<span class="badge year">★ Ressortie${film.origin_year ? " · " + film.origin_year : ""}</span>`);
+  for (const f of FORMATS) if (showings.some(s => s.formats.includes(f))) badges.push(`<span class="badge fmt">${f}</span>`);
+  const events = new Set(showings.filter(s => s.event && !FORMATS.some(f => s.event.toUpperCase() === f.toUpperCase())).map(s => s.event));
+  for (const e of events) badges.push(`<span class="badge ${isEvent({ event: e }) ? "event" : ""}">${escapeHtml(e)}</span>`);
+
+  // 2. Séances regroupées par jour ; au-delà de 2 jours, repliées dans un <details>
+  const byDay = new Map();
+  for (const s of showings) {
+    const day = s.time.slice(0, 10);
+    if (!byDay.has(day)) byDay.set(day, []);
+    byDay.get(day).push(s);
+  }
+  const dayBlocks = [...byDay].map(([day, list]) =>
+    `<div class="day"><div class="day-name">${dayLabel(day)}</div><div class="seances">${list.map(showingHtml).join("")}</div></div>`);
+  const visible = dayBlocks.slice(0, 2).join("");
+  const hidden = dayBlocks.slice(2);
+  const more = hidden.length ? `<details><summary>+ ${hidden.length} autre${hidden.length > 1 ? "s" : ""} jour${hidden.length > 1 ? "s" : ""}</summary>${hidden.join("")}</details>` : "";
+
+  const poster = film.poster
+    ? `<img class="poster" src="${escapeHtml(film.poster)}" alt="" loading="lazy">`
+    : `<div class="poster" aria-hidden="true">🎬</div>`;
+  return `<article class="card ${film.rerelease ? "rerelease" : ""}">${poster}<div>
+    <h3>${escapeHtml(film.title)}</h3><div class="badges">${badges.join("")}</div>${visible}${more}</div></article>`;
+}
+
+function sectionHtml(title, wink, items) {
+  if (!items.length) return "";
+  return `<h2>${title}</h2><p class="wink">${wink}</p><div class="grid">${items.map(([film, showings]) => cardHtml(film, showings)).join("")}</div>`;
+}
+
+function render() {
+  // 1. Pour chaque film, ne garder que les séances qui passent les filtres
+  const kept = [];
+  for (const film of DATA.films) {
+    const showings = film.showings.filter(showingMatches);
+    if (filmMatches(film, showings)) kept.push([film, showings]);
+  }
+
+  // 2. Sections : ressorties d'abord (la raison d'être de cette page), puis événements, puis le reste
+  const reruns = kept.filter(([film]) => film.rerelease);
+  const events = kept.filter(([film, showings]) => !film.rerelease && showings.every(isEvent));
+  const others = kept.filter(([film, showings]) => !film.rerelease && !showings.every(isEvent));
+  const html =
+    sectionHtml('Le retour des légendes <span class="emoji">📼</span>', "Legen… wait for it… dary. Les classiques qui repassent sur grand écran.", reruns)
+    + sectionHtml('Événements <span class="emoji">🎭</span>', "Opéra, ballet, théâtre, concerts et avant-premières.", events)
+    + sectionHtml('À l\'affiche <span class="emoji">🍕</span>', "Les nouveautés : prends une pizza, on s'occupe du reste.", others);
+  document.getElementById("main").innerHTML = html
+    || `<p class="empty">Aucune séance ne correspond. Même Michael Scott n'y croirait pas. 🙈<br>Essaie d'élargir les filtres.</p>`;
+
+  const total = kept.reduce((sum, [, showings]) => sum + showings.length, 0);
+  document.getElementById("count").textContent = `${kept.length} films · ${total} séances`;
+}
+
+// ---------- Boutons de filtre ----------
+// exclusive = un seul choix à la fois (radio) ; sinon multi-choix (vide = tout)
+function addChips(groupId, options, key, exclusive) {
+  const group = document.getElementById(groupId);
+  for (const [value, label] of options) {
+    const button = document.createElement("button");
+    button.className = "chip";
+    button.textContent = label;
+    const isOn = () => exclusive ? state[key] === value : state[key].has(value);
+    button.setAttribute("aria-pressed", isOn());
+    button.addEventListener("click", () => {
+      if (exclusive) state[key] = value;
+      else state[key].has(value) ? state[key].delete(value) : state[key].add(value);
+      for (const other of group.querySelectorAll(".chip")) other.dispatchEvent(new Event("sync"));
+      render();
+    });
+    button.addEventListener("sync", () => button.setAttribute("aria-pressed", isOn()));
+    group.appendChild(button);
+  }
+}
+addChips("f-kind", [["all", "Tout"], ["rerelease", "📼 Ressorties"], ["new", "✨ Nouveautés"], ["event", "🎭 Événements"]], "kind", true);
+addChips("f-cinema", Object.keys(CINEMAS).map(name => [name, name.replace("Pathé ", "").replace("UGC ", "")]), "cinemas", false);
+addChips("f-lang", [["all", "Toutes"], ["VF", "VF"], ["VO", "VO / VOST"]], "lang", true);
+addChips("f-format", [["Classique", "Classique"], ...FORMATS.map(f => [f, f])], "formats", false);
+addChips("f-period", [[0, "Aujourd'hui"], [1, "Demain"], [7, "7 jours"], [30, "30 jours"]], "days", true);
+document.getElementById("search").addEventListener("input", event => {
+  state.query = event.target.value.trim().toLowerCase();
+  render();
+});
+
+document.getElementById("legend").innerHTML = Object.entries(CINEMAS)
+  .map(([name, color]) => `<span><i class="dot" style="background:${color}"></i>${name}</span>`).join("");
+document.getElementById("footer").textContent =
+  `Here's to the ones who dream 🎹 · Mis à jour le ${new Date(today + "T12:00:00").toLocaleDateString("fr-FR", { dateStyle: "full" })}`;
+render();
+</script>
+</body>
+</html>

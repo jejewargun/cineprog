@@ -1,0 +1,11 @@
+# Secrets et adresses mail : jamais sur GitHub (dépôt public)
+.env
+vus.json
+# Fichiers générés (la page publiée est docs/index.html)
+cine.html
+seances.json
+cron.log
+.venv/
+__pycache__/
+.ruff_cache/
+.claude/
