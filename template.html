@@ -6,213 +6,212 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Ciné Toulouse · séances & ressorties</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
   :root {
-    --night: #120e24;
-    --panel: #1f1838;
-    --ink: #07050f;
-    --popcorn: #ffd23f;
-    --ketchup: #ff4b3e;
-    --lalaland: #7b6cff;
-    --mint: #3fe0b0;
-    --text: #f4f0ff;
-    --muted: #a99fcf;
+    --bg: #0a0a0c;
+    --line: rgba(255, 255, 255, .08);
+    --text: #f4f4f6;
+    --muted: #8a8a93;
+    --accent: #e62e2d;  /* seule couleur vive : états actifs et ressorties */
+    --ease: cubic-bezier(.16, 1, .3, 1);
+    --mono: "JetBrains Mono", ui-monospace, monospace;
   }
   * { box-sizing: border-box; }
   body {
     margin: 0;
+    background: var(--bg);
     color: var(--text);
-    font: 15px/1.4 Inter, system-ui, sans-serif;
-    /* ciel de nuit façon Griffith Observatory + trame BD */
-    background:
-      radial-gradient(circle at 1px 1px, rgba(255,255,255,.06) 1px, transparent 0) 0 0 / 14px 14px,
-      radial-gradient(ellipse at 20% -10%, #3b2a8a 0%, transparent 55%),
-      radial-gradient(ellipse at 90% 10%, #6b1f4f 0%, transparent 45%),
-      var(--night);
-    background-attachment: fixed;
-    min-height: 100vh;
+    font: 15px/1.45 "Space Grotesk", Inter, system-ui, sans-serif;
   }
-  h1, h2, .bangers { font-family: Bangers, Impact, sans-serif; letter-spacing: .04em; font-weight: 400; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  .label, .tab, h2 { text-transform: uppercase; letter-spacing: .12em; font-size: 11px; font-weight: 500; }
+  .mono { font-family: var(--mono); }
+  :focus-visible { outline: 1px solid var(--accent); outline-offset: 3px; }
 
-  /* ---------- En-tête façon fronton de cinéma ---------- */
-  header { text-align: center; padding: 28px 16px 8px; }
-  .marquee {
-    display: inline-block;
-    padding: 14px 34px 10px;
-    background: var(--ketchup);
-    border: 4px solid var(--ink);
-    border-radius: 14px;
-    box-shadow: 8px 8px 0 var(--ink);
-    transform: rotate(-1.5deg);
-    position: relative;
+  /* ---------- Barre du haut : fine, collée, translucide ---------- */
+  .bar {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(10, 10, 12, .72);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line);
   }
-  .marquee::before, .marquee::after {
-    /* ampoules qui clignotent */
-    content: "";
-    position: absolute; left: 10px; right: 10px; height: 8px;
-    background: radial-gradient(circle, var(--popcorn) 3px, transparent 4px) 0 0 / 18px 8px repeat-x;
-    animation: blink 1.2s steps(2) infinite;
+  .bar-row {
+    max-width: 1280px; margin: 0 auto; padding: 0 24px;
+    display: flex; align-items: center; gap: 28px; min-height: 52px;
   }
-  .marquee::before { top: 4px; }
-  .marquee::after { bottom: 4px; animation-delay: .6s; }
-  @keyframes blink { 50% { opacity: .35; } }
-  h1 {
-    margin: 0;
-    font-size: clamp(42px, 8vw, 78px);
-    line-height: 1;
-    color: var(--popcorn);
-    text-shadow: 3px 3px 0 var(--ink), 6px 6px 0 rgba(0,0,0,.35);
-  }
-  .tagline { margin: 18px 0 0; color: var(--muted); }
-  .tagline b { color: var(--popcorn); }
+  .brand { font-weight: 700; letter-spacing: .18em; font-size: 13px; white-space: nowrap; }
+  .brand i { color: var(--accent); font-style: normal; }
+  .tabs { display: flex; gap: 22px; overflow-x: auto; scrollbar-width: none; flex: 1; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .count { color: var(--muted); font-size: 11px; white-space: nowrap; }
 
-  /* ---------- Filtres ---------- */
-  .filters {
-    position: sticky; top: 0; z-index: 5;
-    margin: 18px auto 0; max-width: 1180px;
-    padding: 12px 16px;
-    background: rgba(18, 14, 36, .92);
-    backdrop-filter: blur(8px);
-    border-bottom: 3px solid var(--ink);
-    display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center;
+  /* Onglet : texte gris, soulignement rouge qui s'étire quand actif */
+  .tab {
+    position: relative; color: var(--muted); padding: 16px 0 14px; white-space: nowrap;
+    transition: color .5s var(--ease);
   }
-  .group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  .group > span { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-right: 2px; }
-  .chip {
-    font: 600 13px Inter, sans-serif;
-    color: var(--text);
-    background: var(--panel);
-    border: 2px solid var(--ink);
-    border-radius: 999px;
-    padding: 5px 12px;
-    cursor: pointer;
-    box-shadow: 2px 2px 0 var(--ink);
-    transition: transform .08s;
+  .tab::after {
+    content: ""; position: absolute; left: 0; bottom: 0; height: 1px; width: 100%;
+    background: var(--accent); transform: scaleX(0); transform-origin: left;
+    transition: transform .6s var(--ease);
   }
-  .chip:hover { transform: translateY(-1px); }
-  .chip[aria-pressed="true"] { background: var(--popcorn); color: var(--ink); }
-  .chip:focus-visible, input:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
+  .tab:hover { color: var(--text); }
+  .tab[aria-pressed="true"] { color: var(--text); }
+  .tab[aria-pressed="true"]::after { transform: scaleX(1); }
+  .tab:disabled { opacity: .25; cursor: default; }
+  .tab:disabled::after { display: none; }
+
+  /* Bande de jours : deuxième ligne, chiffres en monospace */
+  .days { border-top: 1px solid var(--line); }
+  .days .tab { padding: 10px 0 8px; text-align: center; min-width: 34px; }
+  .days .tab b { display: block; font-family: var(--mono); font-size: 15px; font-weight: 600; letter-spacing: 0; }
+  .sep { width: 1px; align-self: stretch; background: var(--line); flex: none; margin: 10px 0; }
+
+  /* Filtres secondaires : cachés derrière un bouton (progressive disclosure) */
+  .toggle .n { color: var(--accent); }
+  .panel {
+    display: grid; grid-template-rows: 0fr; transition: grid-template-rows .6s var(--ease);
+  }
+  .panel.open { grid-template-rows: 1fr; border-top: 1px solid var(--line); }
+  .panel > div { overflow: hidden; }
+  .panel-inner { max-width: 1280px; margin: 0 auto; padding: 18px 24px 22px; display: flex; flex-wrap: wrap; gap: 18px 44px; align-items: flex-start; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field .label { color: var(--muted); font-size: 10px; }
+  .field .options { display: flex; gap: 18px; flex-wrap: wrap; }
+  .field .tab { padding: 6px 0; }
   input[type="search"] {
-    font: 14px Inter, sans-serif; color: var(--text);
-    background: var(--panel); border: 2px solid var(--ink); border-radius: 999px;
-    padding: 6px 14px; min-width: 200px;
+    font: 14px "Space Grotesk", sans-serif; color: var(--text); background: transparent;
+    border: 0; border-bottom: 1px solid var(--line); padding: 6px 0; width: 240px;
+    transition: border-color .5s var(--ease);
   }
-  .count { margin-left: auto; color: var(--muted); font-size: 13px; }
-  /* bande de jours : une ligne qui défile au doigt, comme sur les applis de réservation */
-  .daystrip { flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto; padding: 2px 4px 6px 0; scrollbar-width: thin; scrollbar-color: var(--muted) transparent; }
-  .daystrip .chip { white-space: nowrap; }
-  .chip:disabled { opacity: .35; cursor: default; transform: none; }
-  .dayview .seance { font-size: 14px; padding: 6px 10px; }
-  .dayview .seance b { font-size: 16px; }
+  input[type="search"]:focus { outline: none; border-bottom-color: var(--accent); }
+  input[type="search"]::placeholder { color: var(--muted); }
 
-  /* ---------- Sections ---------- */
-  main { max-width: 1180px; margin: 0 auto; padding: 8px 16px 60px; }
-  h2 { font-size: 40px; margin: 34px 0 2px; color: var(--text); text-shadow: 3px 3px 0 var(--ink); }
-  h2 .emoji { font-family: initial; }
-  .wink { margin: 0 0 16px; color: var(--muted); font-style: italic; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 22px; }
+  /* ---------- Contenu ---------- */
+  main { max-width: 1280px; margin: 0 auto; padding: 10px 24px 80px; }
+  section { margin-top: 56px; }
+  .section-head { display: flex; align-items: baseline; gap: 14px; padding-bottom: 12px; margin-bottom: 0; }
+  h2 { margin: 0; font-size: 12px; color: var(--text); }
+  .section-head .num { color: var(--accent); font-size: 11px; }
+  .section-head .hint { color: var(--muted); font-size: 12px; margin-left: auto; }
+  /* grille à traits de 1px : chaque carte trace son contour, l'écart de 1px les fait se superposer */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 1px; padding: 1px; }
 
-  /* ---------- Carte film = case de BD ---------- */
+  /* Carte : angles droits, repères de visée aux coins au survol */
   .card {
-    display: grid; grid-template-columns: 110px 1fr; gap: 14px;
-    background: var(--panel);
-    border: 3px solid var(--ink);
-    border-radius: 14px;
-    box-shadow: 6px 6px 0 var(--ink);
-    padding: 12px;
-    position: relative;
+    position: relative; display: grid; grid-template-columns: 104px 1fr; gap: 18px;
+    padding: 18px; background: var(--bg); box-shadow: 0 0 0 1px var(--line);
+    transition: background .6s var(--ease);
   }
-  .card.rerelease { border-color: var(--popcorn); box-shadow: 6px 6px 0 var(--ketchup); }
+  .card:hover { background: #101013; }
+  .card::before, .card::after {
+    content: ""; position: absolute; width: 10px; height: 10px; opacity: 0;
+    transition: opacity .6s var(--ease), transform .6s var(--ease);
+  }
+  .card::before { top: 6px; left: 6px; border-top: 1px solid var(--accent); border-left: 1px solid var(--accent); transform: translate(4px, 4px); }
+  .card::after { bottom: 6px; right: 6px; border-bottom: 1px solid var(--accent); border-right: 1px solid var(--accent); transform: translate(-4px, -4px); }
+  .card:hover::before, .card:hover::after { opacity: 1; transform: none; }
   .poster {
-    width: 110px; aspect-ratio: 2 / 3; object-fit: cover;
-    border-radius: 8px; border: 2px solid var(--ink); background: #2c2350;
-    display: flex; align-items: center; justify-content: center; font-size: 40px;
+    width: 104px; aspect-ratio: 2 / 3; object-fit: cover; display: block;
+    background: #16161a; filter: grayscale(.35) brightness(.9);
+    transition: filter .8s var(--ease);
   }
-  .card h3 { margin: 2px 0 6px; font-size: 18px; line-height: 1.2; font-weight: 800; }
-  .badges { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
-  .badge {
-    font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em;
-    padding: 2px 7px; border-radius: 5px; border: 2px solid var(--ink); color: var(--ink);
-    background: var(--mint);
+  .card:hover .poster { filter: none; }
+  .card h3 { margin: 0 0 6px; font-size: 17px; font-weight: 500; line-height: 1.25; }
+  .meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 12px; font-size: 10px; color: var(--muted); }
+  .meta .hot { color: var(--accent); }
+
+  /* Séances : lignes horaires en monospace, comme un tableau de départs */
+  .day + .day { margin-top: 10px; }
+  .day-name { font-size: 10px; color: var(--muted); margin-bottom: 4px; }
+  .slots { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+  .slot {
+    display: inline-flex; gap: 6px; align-items: baseline; padding: 2px 0;
+    font-family: var(--mono); font-size: 12px; color: var(--text); text-decoration: none;
+    border-bottom: 1px solid transparent; transition: border-color .5s var(--ease);
   }
-  .badge.year { background: var(--popcorn); transform: rotate(-3deg); }
-  .badge.event { background: var(--ketchup); color: #fff; }
-  .badge.fmt { background: var(--lalaland); color: #fff; }
+  a.slot:hover { border-bottom-color: var(--accent); }
+  .slot .t { font-weight: 600; }
+  .slot .c, .slot .v { color: var(--muted); font-size: 10px; }
+  .slot .f { color: var(--accent); font-size: 10px; }
+  details summary { list-style: none; cursor: pointer; margin-top: 10px; font-size: 10px; color: var(--muted); transition: color .5s var(--ease); }
+  details summary::-webkit-details-marker { display: none; }
+  details summary:hover { color: var(--text); }
+  details[open] summary { display: none; }
 
-  .day { margin-top: 6px; }
-  .day-name { font-size: 12px; font-weight: 800; color: var(--popcorn); text-transform: capitalize; }
-  .seances { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 3px; }
-  .seance {
-    display: inline-flex; gap: 5px; align-items: baseline;
-    font-size: 12px; text-decoration: none; color: var(--text);
-    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14);
-    border-radius: 7px; padding: 3px 7px;
-    white-space: nowrap;
-  }
-  a.seance:hover { background: var(--popcorn); color: var(--ink); }
-  .seance b { font-size: 13px; }
-  .seance .v { opacity: .75; }
-  .seance .f { color: var(--mint); font-weight: 700; }
-  a.seance:hover .f { color: var(--ink); }
-  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; border: 1px solid var(--ink); }
-  details summary { cursor: pointer; color: var(--muted); font-size: 12px; margin-top: 6px; }
+  /* Vue jour : horaires plus gros, faits pour réserver */
+  .dayview .slot { font-size: 15px; padding: 4px 0; }
+  .dayview .slots { gap: 4px 20px; }
 
-  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 6px; }
-  .legend span { display: inline-flex; gap: 5px; align-items: center; }
-  .empty { text-align: center; padding: 50px 10px; color: var(--muted); font-size: 18px; }
-  footer { text-align: center; color: var(--muted); font-size: 13px; padding: 0 16px 30px; }
+  .empty { padding: 120px 0; text-align: center; color: var(--muted); }
+  .empty b { display: block; color: var(--text); margin-bottom: 8px; }
+  footer { max-width: 1280px; margin: 0 auto; padding: 22px 24px 40px; color: var(--muted); font-size: 10px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 
-  @media (max-width: 520px) {
+  @media (max-width: 640px) {
+    .bar-row { padding: 0 16px; gap: 18px; }
+    main { padding: 0 0 60px; }
+    .section-head { padding: 0 16px 12px; }
+    .section-head .hint { display: none; }
     .grid { grid-template-columns: 1fr; }
-    .card { grid-template-columns: 80px 1fr; }
-    .poster { width: 80px; }
-    .count { margin-left: 0; }
-    .filters { position: static; }  /* collée en haut, elle mangerait tout l'écran du téléphone */
+    .card { grid-template-columns: 76px 1fr; gap: 14px; padding: 16px; }
+    .poster { width: 76px; }
+    .panel-inner { padding: 16px; }
+    input[type="search"] { width: 100%; }
+    .days .count { display: none; }
   }
-  @media (prefers-reduced-motion: reduce) { .marquee::before, .marquee::after { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
-<header>
-  <div class="marquee"><h1>🍿 Ciné Toulouse</h1></div>
-  <p class="tagline">Toutes les séances de <b>Pathé Labège</b>, <b>Pathé Wilson</b> et <b>UGC Montaudran</b>. Plus jamais un La La Land raté au hasard.</p>
-  <div class="legend" style="justify-content:center" id="legend"></div>
+<header class="bar">
+  <div class="bar-row">
+    <div class="brand">CINÉ<i>/</i>TLS</div>
+    <nav class="tabs" id="f-kind" aria-label="Type de films"></nav>
+    <button class="tab toggle" id="toggle" aria-expanded="false" aria-controls="panel">Filtres <span class="n mono" id="nfilters"></span></button>
+  </div>
+  <div class="days">
+    <div class="bar-row">
+      <nav class="tabs" id="f-when" aria-label="Quand"></nav>
+      <span class="count mono" id="count"></span>
+    </div>
+  </div>
+  <div class="panel" id="panel">
+    <div>
+      <div class="panel-inner">
+        <div class="field"><span class="label">Cinéma</span><div class="options" id="f-cinema"></div></div>
+        <div class="field"><span class="label">Langue</span><div class="options" id="f-lang"></div></div>
+        <div class="field"><span class="label">Format</span><div class="options" id="f-format"></div></div>
+        <div class="field"><span class="label">Film</span><input type="search" id="search" placeholder="Say my name…" aria-label="Chercher un film"></div>
+      </div>
+    </div>
+  </div>
 </header>
 
-<nav class="filters" aria-label="Filtres">
-  <div class="group" id="f-kind"><span>Quoi</span></div>
-  <div class="group" id="f-cinema"><span>Où</span></div>
-  <div class="group" id="f-lang"><span>Langue</span></div>
-  <div class="group" id="f-format"><span>Format</span></div>
-  <div class="group" id="f-period"><span>Quand</span></div>
-  <div class="group daystrip" id="f-day"><span>Jour</span></div>
-  <input type="search" id="search" placeholder="Chercher un film… (say my name)" aria-label="Chercher un film">
-  <div class="count" id="count"></div>
-</nav>
-
 <main id="main"></main>
-<footer id="footer"></footer>
+<footer><span class="label">Pathé Labège · Pathé Wilson · UGC Montaudran</span><span class="mono" id="footer"></span></footer>
 
 <script>
 const DATA = /*DATA*/null;
 
-// Couleur de pastille par cinéma
+// Code court par cinéma, affiché à côté de chaque horaire
 const CINEMAS = {
-  "Pathé Labège": "#ffd23f",
-  "Pathé Wilson": "#ff4b3e",
-  "UGC Montaudran": "#7b6cff",
+  "Pathé Labège": "LAB",
+  "Pathé Wilson": "WIL",
+  "UGC Montaudran": "UGC",
 };
 // Étiquettes qui font d'une séance un "événement" (pas un film classique)
 const EVENT_WORDS = ["Avant-première", "Théâtre", "Ballet", "Opéra", "Concert"];
 const FORMATS = ["IMAX", "4DX", "Dolby Cinema", "3D"];
 
-// État des filtres : un ensemble vide = pas de filtre
+// État des filtres : un ensemble vide = pas de filtre ; when = 7 ou 30 (vue d'ensemble) ou "AAAA-MM-JJ" (vue jour)
 const state = { kind: "all", cinemas: new Set(), lang: "all", formats: new Set(), when: 7, query: "" };
 
 // ---------- Outils ----------
+// Heure locale au format "AAAA-MM-JJ HH:MM", comme les séances, pour masquer celles déjà passées
+const now = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16).replace("T", " ");
 // Date du jour du lecteur (la page est générée le mercredi mais lue toute la semaine)
-const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const today = now.slice(0, 10);
 function addDays(iso, n) {
   const d = new Date(iso + "T12:00:00");
   d.setDate(d.getDate() + n);
@@ -240,9 +239,6 @@ function matchesLang(version) {
 }
 
 // ---------- Filtrage ----------
-// Heure locale au format "AAAA-MM-JJ HH:MM", comme les séances, pour masquer celles déjà passées
-const now = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16).replace("T", " ");
-
 function showingMatches(showing) {
   if (showing.time.length > 10 && showing.time < now) return false;
   if (state.cinemas.size && !state.cinemas.has(showing.cinema)) return false;
@@ -267,23 +263,24 @@ function filmMatches(film, showings) {
 
 // ---------- Affichage ----------
 function showingHtml(s) {
-  const hour = s.time.length > 10 ? s.time.slice(11, 16) : "horaire à venir";
-  const formats = s.formats.map(f => `<span class="f">${escapeHtml(f)}</span>`).join("");
-  const inner = `<span class="dot" style="background:${CINEMAS[s.cinema] || "#fff"}" title="${escapeHtml(s.cinema)}"></span>`
-    + `<b>${hour}</b><span class="v">${escapeHtml(s.version)}</span>${formats}`;
-  const title = `${s.cinema}${s.room ? " · " + s.room : ""}${s.event ? " · " + s.event : ""}`;
+  const hour = s.time.length > 10 ? s.time.slice(11, 16) : "--:--";
+  const formats = s.formats.map(f => `<span class="f">${escapeHtml(f.replace(" Cinema", ""))}</span>`).join("");
+  const inner = `<span class="t">${hour}</span><span class="c">${CINEMAS[s.cinema] || ""}</span>`
+    + `<span class="v">${escapeHtml(s.version)}</span>${formats}`;
+  const title = `${s.cinema}${s.room ? " · " + s.room : ""}${s.event ? " · " + s.event : ""}${s.time.length > 10 ? "" : " · horaire à venir"}`;
   return s.link
-    ? `<a class="seance" href="${escapeHtml(s.link)}" target="_blank" rel="noopener" title="${escapeHtml(title)} — réserver">${inner}</a>`
-    : `<span class="seance" title="${escapeHtml(title)}">${inner}</span>`;
+    ? `<a class="slot" href="${escapeHtml(s.link)}" target="_blank" rel="noopener" title="${escapeHtml(title)} — réserver">${inner}</a>`
+    : `<span class="slot" title="${escapeHtml(title)}">${inner}</span>`;
 }
 
 function cardHtml(film, showings) {
-  // 1. Badges : année de ressortie, formats et événements présents dans les séances filtrées
-  const badges = [];
-  if (film.rerelease) badges.push(`<span class="badge year">★ Ressortie${film.origin_year ? " · " + film.origin_year : ""}</span>`);
-  for (const f of FORMATS) if (showings.some(s => s.formats.includes(f))) badges.push(`<span class="badge fmt">${f}</span>`);
+  // 1. Métadonnées discrètes : ressortie (en rouge) ou date de sortie, formats et événements des séances filtrées
+  const meta = [];
+  if (film.rerelease) meta.push(`<span class="hot">Ressortie${film.origin_year ? " · " + film.origin_year : ""}</span>`);
+  else if (film.release) meta.push(`<span>Sortie ${new Date(film.release + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</span>`);
+  for (const f of FORMATS) if (showings.some(s => s.formats.includes(f))) meta.push(`<span>${f}</span>`);
   const events = new Set(showings.filter(s => s.event && !FORMATS.some(f => s.event.toUpperCase() === f.toUpperCase())).map(s => s.event));
-  for (const e of events) badges.push(`<span class="badge ${isEvent({ event: e }) ? "event" : ""}">${escapeHtml(e)}</span>`);
+  for (const e of events) meta.push(`<span>${escapeHtml(e)}</span>`);
 
   // 2. Séances regroupées par jour ; au-delà de 2 jours, repliées dans un <details>
   const byDay = new Map();
@@ -292,22 +289,27 @@ function cardHtml(film, showings) {
     if (!byDay.has(day)) byDay.set(day, []);
     byDay.get(day).push(s);
   }
+  // en vue jour le nom du jour est déjà dans la bande du haut
   const dayBlocks = [...byDay].map(([day, list]) =>
-    `<div class="day"><div class="day-name">${dayLabel(day)}</div><div class="seances">${list.map(showingHtml).join("")}</div></div>`);
+    `<div class="day">${dayView() ? "" : `<div class="day-name label">${dayLabel(day)}</div>`}<div class="slots">${list.map(showingHtml).join("")}</div></div>`);
   const visible = dayBlocks.slice(0, 2).join("");
   const hidden = dayBlocks.slice(2);
-  const more = hidden.length ? `<details><summary>+ ${hidden.length} autre${hidden.length > 1 ? "s" : ""} jour${hidden.length > 1 ? "s" : ""}</summary>${hidden.join("")}</details>` : "";
+  const more = hidden.length ? `<details><summary class="label">+ ${hidden.length} jour${hidden.length > 1 ? "s" : ""}</summary>${hidden.join("")}</details>` : "";
 
   const poster = film.poster
     ? `<img class="poster" src="${escapeHtml(film.poster)}" alt="" loading="lazy">`
-    : `<div class="poster" aria-hidden="true">🎬</div>`;
-  return `<article class="card ${film.rerelease ? "rerelease" : ""}">${poster}<div>
-    <h3>${escapeHtml(film.title)}</h3><div class="badges">${badges.join("")}</div>${visible}${more}</div></article>`;
+    : `<div class="poster" aria-hidden="true"></div>`;
+  return `<article class="card">${poster}<div>
+    <h3>${escapeHtml(film.title)}</h3><div class="meta label">${meta.join("")}</div>${visible}${more}</div></article>`;
 }
 
-function sectionHtml(title, wink, items) {
+let sectionNumber = 0;
+function sectionHtml(title, hint, items) {
   if (!items.length) return "";
-  return `<h2>${title}</h2><p class="wink">${wink}</p><div class="grid">${items.map(([film, showings]) => cardHtml(film, showings)).join("")}</div>`;
+  sectionNumber += 1;
+  return `<section><div class="section-head"><span class="num mono">${String(sectionNumber).padStart(2, "0")}</span>`
+    + `<h2>${title}</h2><span class="count mono">[${items.length}]</span><span class="hint">${hint}</span></div>`
+    + `<div class="grid">${items.map(([film, showings]) => cardHtml(film, showings)).join("")}</div></section>`;
 }
 
 function render() {
@@ -317,7 +319,6 @@ function render() {
     const showings = film.showings.filter(showingMatches);
     if (filmMatches(film, showings)) kept.push([film, showings]);
   }
-
   // En vue jour, on lit le programme dans l'ordre de la journée
   if (dayView()) kept.sort((a, b) => a[1][0].time.localeCompare(b[1][0].time));
 
@@ -331,29 +332,33 @@ function render() {
     else if (showings.every(isEvent)) events.push(item);
     else others.push(item);
   }
+  sectionNumber = 0;
   const html =
-    sectionHtml('Le retour des légendes <span class="emoji">📼</span>', "Legen… wait for it… dary. Les classiques qui repassent sur grand écran.", reruns)
-    + sectionHtml('Sorties de la semaine <span class="emoji">✨</span>', "Tout chaud, comme une pizza qui sort du four.", fresh)
-    + sectionHtml('Prochainement <span class="emoji">🔜</span>', "Avant-premières et préventes : sois le premier, comme Barney sur un costume neuf.", coming)
-    + sectionHtml('Événements <span class="emoji">🎭</span>', "Opéra, ballet, théâtre et concerts.", events)
-    + sectionHtml('Toujours à l\'affiche <span class="emoji">🍕</span>', "Prends une pizza, on s'occupe du reste.", others);
+    sectionHtml("Ressorties", "Legen… wait for it… dary.", reruns)
+    + sectionHtml("Sorties de la semaine", "Sortis depuis mercredi dernier.", fresh)
+    + sectionHtml("Prochainement", "Avant-premières et préventes.", coming)
+    + sectionHtml("Événements", "Opéra, ballet, théâtre, concerts.", events)
+    + sectionHtml("Toujours à l'affiche", "Le reste du programme.", others);
   const main = document.getElementById("main");
   main.classList.toggle("dayview", dayView());
   main.innerHTML = html
-    || `<p class="empty">Aucune séance ne correspond. Même Michael Scott n'y croirait pas. 🙈<br>Essaie d'élargir les filtres.</p>`;
+    || `<p class="empty"><b class="label">Aucune séance</b>Même Michael Scott n'y croirait pas. Élargis les filtres.</p>`;
 
+  // 3. Compteurs : films/séances, et nombre de filtres cachés actifs sur le bouton « Filtres »
   const total = kept.reduce((sum, [, showings]) => sum + showings.length, 0);
-  document.getElementById("count").textContent = `${kept.length} films · ${total} séances`;
+  document.getElementById("count").textContent = `${kept.length} FILMS · ${total} SÉANCES`;
+  const hiddenFilters = state.cinemas.size + state.formats.size + (state.lang !== "all") + (state.query !== "");
+  document.getElementById("nfilters").textContent = hiddenFilters ? `[${hiddenFilters}]` : "";
 }
 
 // ---------- Boutons de filtre ----------
 // exclusive = un seul choix à la fois (radio) ; sinon multi-choix (vide = tout)
-function addChips(groupId, options, key, exclusive) {
-  const group = document.getElementById(groupId);
+function addTabs(containerId, options, key, exclusive) {
+  const container = document.getElementById(containerId);
   for (const [value, label, disabled] of options) {
     const button = document.createElement("button");
-    button.className = "chip";
-    button.textContent = label;
+    button.className = "tab";
+    button.innerHTML = label;
     if (disabled) {
       button.disabled = true;
       button.title = "Programme pas encore publié";
@@ -363,39 +368,48 @@ function addChips(groupId, options, key, exclusive) {
     button.addEventListener("click", () => {
       if (exclusive) state[key] = value;
       else state[key].has(value) ? state[key].delete(value) : state[key].add(value);
-      for (const other of document.querySelectorAll(".chip")) other.dispatchEvent(new Event("sync"));
+      // « 7 jours » et la bande de jours partagent le même réglage : on resynchronise tout
+      for (const other of document.querySelectorAll(".tab")) other.dispatchEvent(new Event("sync"));
       render();
     });
     button.addEventListener("sync", () => button.setAttribute("aria-pressed", isOn()));
-    group.appendChild(button);
+    container.appendChild(button);
   }
 }
-addChips("f-kind", [["all", "Tout"], ["rerelease", "📼 Ressorties"], ["new", "✨ Sorties de la semaine"], ["coming", "🔜 Prochainement"], ["event", "🎭 Événements"]], "kind", true);
-addChips("f-cinema", Object.keys(CINEMAS).map(name => [name, name.replace("Pathé ", "").replace("UGC ", "")]), "cinemas", false);
-addChips("f-lang", [["all", "Toutes"], ["VF", "VF"], ["VO", "VO / VOST"]], "lang", true);
-addChips("f-format", [["Classique", "Classique"], ...FORMATS.map(f => [f, f])], "formats", false);
-addChips("f-period", [[7, "7 jours"], [30, "30 jours"]], "when", true);
-// Un bouton par jour ; grisé quand aucun cinéma n'a encore publié de séance ce jour-là
+addTabs("f-kind", [["all", "Tout"], ["rerelease", "Ressorties"], ["new", "Sorties"], ["coming", "Prochainement"], ["event", "Événements"]], "kind", true);
+
+// Quand : vue d'ensemble (7 / 30 jours), puis un bouton par jour, grisé si aucun cinéma n'a encore publié ce jour-là
+addTabs("f-when", [[7, "<b>7</b>jours"], [30, "<b>30</b>jours"]], "when", true);
+document.getElementById("f-when").appendChild(Object.assign(document.createElement("span"), { className: "sep" }));
 const daysWithShowings = new Set(DATA.films.flatMap(film => film.showings.map(s => s.time.slice(0, 10))));
-const dayOptions = [];
 const lastDay = addDays(DATA.generated, 30);
+const dayOptions = [];
 for (let n = 0; addDays(today, n) <= lastDay; n++) {
   const iso = addDays(today, n);
   const date = new Date(iso + "T12:00:00");
-  const label = n === 0 ? `Auj. ${date.getDate()}` : n === 1 ? `Dem. ${date.getDate()}`
-    : date.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" });
-  dayOptions.push([iso, label, !daysWithShowings.has(iso)]);
+  const name = n === 0 ? "Auj." : n === 1 ? "Dem." : date.toLocaleDateString("fr-FR", { weekday: "short" });
+  dayOptions.push([iso, `<b>${String(date.getDate()).padStart(2, "0")}</b>${name}`, !daysWithShowings.has(iso)]);
 }
-addChips("f-day", dayOptions, "when", true);
+addTabs("f-when", dayOptions, "when", true);
+
+addTabs("f-cinema", Object.keys(CINEMAS).map(name => [name, name.replace("Pathé ", "").replace("UGC ", "")]), "cinemas", false);
+addTabs("f-lang", [["all", "Toutes"], ["VF", "VF"], ["VO", "VO / VOST"]], "lang", true);
+addTabs("f-format", [["Classique", "Classique"], ...FORMATS.map(f => [f, f])], "formats", false);
 document.getElementById("search").addEventListener("input", event => {
   state.query = event.target.value.trim().toLowerCase();
   render();
 });
 
-document.getElementById("legend").innerHTML = Object.entries(CINEMAS)
-  .map(([name, color]) => `<span><i class="dot" style="background:${color}"></i>${name}</span>`).join("");
+// Panneau des filtres secondaires, replié par défaut
+const toggle = document.getElementById("toggle");
+toggle.addEventListener("click", () => {
+  const open = document.getElementById("panel").classList.toggle("open");
+  toggle.setAttribute("aria-expanded", open);
+  toggle.setAttribute("aria-pressed", open);
+});
+
 document.getElementById("footer").textContent =
-  `Here's to the ones who dream 🎹 · Mis à jour le ${new Date(DATA.generated + "T12:00:00").toLocaleDateString("fr-FR", { dateStyle: "full" })}`;
+  `MAJ ${new Date(DATA.generated + "T12:00:00").toLocaleDateString("fr-FR", { dateStyle: "medium" }).toUpperCase()}`;
 render();
 </script>
 </body>
