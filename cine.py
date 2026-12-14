@@ -412,7 +412,7 @@ def build_mail(films, cinema, today):
     return subject, body
 
 
-def send_mail(films, today, attach_page, test):
+def send_mail(films, today, test):
     """Un mail par destinataire, sur son cinéma. MAIL_USER, MAIL_PASSWORD (mot de passe d'application) et MAIL_TO viennent du .env.
     En test, chaque mail part chez MAIL_USER, avec le vrai destinataire dans le sujet pour savoir quelle version on lit."""
     recipients = parse_recipients(os.environ.get("MAIL_TO") or os.environ["MAIL_USER"])
@@ -432,10 +432,6 @@ def send_mail(films, today, attach_page, test):
             message["To"] = to
             message.set_content(f"Ce mail est en HTML. Toutes les séances : {SITE_URL}")
             message.add_alternative(body, subtype="html")
-            if attach_page:
-                # Secours si la mise en ligne a échoué : la page du jour voyage avec le mail
-                with open("cine.html", "rb") as file:
-                    message.add_attachment(file.read(), maintype="text", subtype="html", filename=f"{today:%Y%m%d}_cine.html")
             smtp.send_message(message)
             logger.info("Mail envoyé à %s (%s) : %s", to, cinema or "tous les cinémas", subject)
 
@@ -449,8 +445,8 @@ def publish(today):
     try:
         subprocess.run(["git", "push", "-q", "origin", "main"], check=True)
     except subprocess.CalledProcessError:
-        # Clé absente, GitHub en panne, réseau coupé : le mail part quand même, avec la page en pièce jointe
-        logger.error("Mise en ligne ratée, la page part en pièce jointe")
+        # Clé absente, GitHub en panne, réseau coupé : le mail part quand même, le lien montrera la page de la semaine passée
+        logger.error("Mise en ligne ratée, le lien du mail pointera vers l'ancienne page")
         return False
     logger.info("Page publiée : %s", SITE_URL)
     return True
@@ -471,9 +467,12 @@ def main():
         json.dump(rows, file, ensure_ascii=False, indent=1)
     films = render(rows, today)
     if args.mail or args.test:
-        # En test, rien ne part sur GitHub : la page voyage en pièce jointe
-        published = publish(today) if not args.test else False
-        send_mail(films, today, attach_page=not published, test=args.test)
+        # En test, rien ne part sur GitHub : le lien du mail montre la page actuellement en ligne
+        if not args.test and publish(today):
+            # GitHub Pages met 1 à 2 min à déployer : on attend pour que le lien du mail montre déjà la nouvelle page
+            logger.info("Attente du déploiement GitHub Pages (2 min)")
+            time.sleep(120)
+        send_mail(films, today, test=args.test)
     logger.info("Terminé")
 
 
