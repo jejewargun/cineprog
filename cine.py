@@ -38,7 +38,7 @@ USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Ge
 
 
 SITE_URL = "https://jejewargun.github.io/cineprog/"
-SEEN_FILE = "vus.json"  # films déjà annoncés par mail, pour n'envoyer que les nouveautés
+MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
 WEEKDAYS = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."]
 YEARS_CACHE = "annees.json"  # année d'origine trouvée sur Wikidata, par "titre | réalisateur"
 WIKIDATA_USER_AGENT = "cine-script/0.1 (personal use)"  # Wikidata demande un client qui se présente
@@ -206,13 +206,27 @@ def wikidata_year(title, directors):
     return min(years, default=None)
 
 
+def release_date(text):
+    """Date de sortie : "2026-12-09" (Pathé) ou "09 décembre 2026" (UGC) ; None si absente ou illisible."""
+    if not text:
+        return None
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        pass
+    parts = text.split()
+    if len(parts) == 3 and parts[1] in MONTHS and parts[0].isdigit() and parts[2].isdigit():
+        return date(int(parts[2]), MONTHS.index(parts[1]) + 1, int(parts[0]))
+    return None
+
+
 def summarize(rows, today):
     """Regroupe les séances par film et décide nouveauté / ressortie."""
     # 1. Regroupement des séances de tous les cinémas par titre
     films = {}
     for row in rows:
         film = films.setdefault(normalize(row["title"]), {
-            "title": row["title"], "poster": row["poster"], "directors": None, "years": [], "old_ref": False, "showings": [],
+            "title": row["title"], "poster": row["poster"], "directors": None, "years": [], "releases": [], "old_ref": False, "showings": [],
         })
         if row["cinema"].startswith("Pathé"):  # titres Pathé mieux écrits que les MAJUSCULES UGC
             film["title"] = row["title"]
@@ -220,6 +234,8 @@ def summarize(rows, today):
         film["directors"] = film["directors"] or row.get("directors")
         film["showings"].append(row)
         film["old_ref"] = film["old_ref"] or has_old_ref(row)
+        if release_date(row["release"]):
+            film["releases"].append(release_date(row["release"]))
         year = re.search(r"\d{4}", row["release"] or "")
         if year:
             film["years"].append(int(year.group()))
@@ -257,6 +273,9 @@ def summarize(rows, today):
         film["origin_year"] = year if old_date else None  # sinon c'est la date de ressortie, pas l'année d'origine
         film["rerelease"] = old_date or film.pop("old_ref")
         film["showings"].sort(key=lambda row: row["time"])
+        # Date de sortie en France (Pathé et UGC sont d'accord, au pire on prend la plus tôt)
+        first_release = min(film.pop("releases"), default=None)
+        film["release"] = first_release.isoformat() if first_release else None
     return sorted(films.values(), key=lambda film: film["showings"][0]["time"])
 
 
@@ -319,8 +338,8 @@ def table(title, items):
     return f'<h2 style="font-family:sans-serif">{title}</h2><table style="border-collapse:collapse;font-family:sans-serif;font-size:14px">{head}{rows}</table>'
 
 
-def build_mail(films, seen, cinema):
-    """Sujet et corps HTML du mail pour un cinéma (None = tous) : ressorties, puis films pas encore annoncés."""
+def build_mail(films, cinema, today):
+    """Sujet et corps HTML du mail pour un cinéma (None = tous), classé par date de sortie."""
     # 1. Pour chaque film, seulement les séances de ce cinéma ; tri alphabétique
     items = []
     for film in films:
@@ -329,39 +348,42 @@ def build_mail(films, seen, cinema):
             items.append((film, showings))
     items.sort(key=lambda item: normalize(item[0]["title"]))
 
-    # 2. Tout le programme, en 3 tableaux : ressorties, nouveautés depuis le dernier mail, le reste
-    reruns = [(film, showings) for film, showings in items if film["rerelease"]]
-    others = [(film, showings) for film, showings in items if not film["rerelease"]]
-    new = [(film, showings) for film, showings in others if normalize(film["title"]) not in seen]
-    still = [(film, showings) for film, showings in others if normalize(film["title"]) in seen]
+    # 2. Tout le programme en 4 tableaux. Les films sortent le mercredi, jour du mail :
+    # « sorties de la semaine » = sortis depuis le jeudi d'il y a 6 jours, jour du mail inclus
+    week_start = (today - timedelta(days=6)).isoformat()
+    reruns, new, coming, still = [], [], [], []
+    for film, showings in items:
+        release = film["release"] or ""  # sans date (concerts, opéras...) : rangé dans « toujours à l'affiche »
+        if film["rerelease"]:
+            reruns.append((film, showings))
+        elif release > today.isoformat():
+            coming.append((film, showings))  # avant-premières et préventes
+        elif release >= week_start:
+            new.append((film, showings))
+        else:
+            still.append((film, showings))
     place = cinema or "tes cinémas"
     subject = f"🍿 {cinema or 'Ciné'} : {len(reruns)} ressortie{'s' * (len(reruns) > 1)}, {len(new)} nouveauté{'s' * (len(new) > 1)}"
     body = f'<p style="font-family:sans-serif">Le programme des {DAYS_AHEAD} prochains jours à <b>{html.escape(place)}</b>.</p>'
     body += table("📼 Ressorties à l'affiche", reruns)
-    body += table("✨ Nouveautés", new)
+    body += table("✨ Sorties de la semaine", new)
+    body += table("🔜 Prochainement (avant-premières)", coming)
     body += table("🎬 Toujours à l'affiche", still)
     body += ('<p style="font-family:sans-serif">Tous les cinémas, les horaires et les liens de réservation : '
              f'<a href="{SITE_URL}">{SITE_URL}</a></p>')
-    shown = [normalize(film["title"]) for film, _ in items]
-    return subject, body, shown
+    return subject, body
 
 
 def send_mail(films, today, attach_page):
     """Un mail par destinataire, sur son cinéma. MAIL_USER, MAIL_PASSWORD (mot de passe d'application) et MAIL_TO viennent du .env."""
-    # 1. Films déjà annoncés à chaque destinataire lors des mails précédents
-    try:
-        with open(SEEN_FILE) as file:
-            seen = json.load(file)
-    except FileNotFoundError:
-        seen = {}  # premier mail : tout est nouveau
     recipients = parse_recipients(os.environ.get("MAIL_TO") or os.environ["MAIL_USER"])
 
     with smtplib.SMTP_SSL("smtp.gmail.com", 465) as smtp:
         smtp.login(os.environ["MAIL_USER"], os.environ["MAIL_PASSWORD"])
         logger.info("Connecté à Gmail, %s destinataire(s)", len(recipients))
         for address, cinema in recipients:
-            # 2. Mail en HTML ; la page complète (tous cinémas) est en ligne, lien en bas du mail
-            subject, body, shown = build_mail(films, set(seen.get(address, [])), cinema)
+            # Mail en HTML ; la page complète (tous cinémas) est en ligne, lien en bas du mail
+            subject, body = build_mail(films, cinema, today)
             message = EmailMessage()
             message["Subject"] = subject
             message["From"] = os.environ["MAIL_USER"]
@@ -374,11 +396,6 @@ def send_mail(films, today, attach_page):
                     message.add_attachment(file.read(), maintype="text", subtype="html", filename=f"{today:%Y%m%d}_cine.html")
             smtp.send_message(message)
             logger.info("Mail envoyé à %s (%s) : %s", address, cinema or "tous les cinémas", subject)
-
-            # 3. Seulement une fois le mail parti, on retient les films annoncés à cette personne
-            seen[address] = sorted(set(seen.get(address, [])) | set(shown))
-            with open(SEEN_FILE, "w") as file:
-                json.dump(seen, file, ensure_ascii=False, indent=1)
 
 
 def publish(today):
