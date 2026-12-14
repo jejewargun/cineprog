@@ -99,6 +99,12 @@
     padding: 6px 14px; min-width: 200px;
   }
   .count { margin-left: auto; color: var(--muted); font-size: 13px; }
+  /* bande de jours : une ligne qui défile au doigt, comme sur les applis de réservation */
+  .daystrip { flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto; padding: 2px 4px 6px 0; scrollbar-width: thin; scrollbar-color: var(--muted) transparent; }
+  .daystrip .chip { white-space: nowrap; }
+  .chip:disabled { opacity: .35; cursor: default; transform: none; }
+  .dayview .seance { font-size: 14px; padding: 6px 10px; }
+  .dayview .seance b { font-size: 16px; }
 
   /* ---------- Sections ---------- */
   main { max-width: 1180px; margin: 0 auto; padding: 8px 16px 60px; }
@@ -142,6 +148,7 @@
     font-size: 12px; text-decoration: none; color: var(--text);
     background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14);
     border-radius: 7px; padding: 3px 7px;
+    white-space: nowrap;
   }
   a.seance:hover { background: var(--popcorn); color: var(--ink); }
   .seance b { font-size: 13px; }
@@ -179,6 +186,7 @@
   <div class="group" id="f-lang"><span>Langue</span></div>
   <div class="group" id="f-format"><span>Format</span></div>
   <div class="group" id="f-period"><span>Quand</span></div>
+  <div class="group daystrip" id="f-day"><span>Jour</span></div>
   <input type="search" id="search" placeholder="Chercher un film… (say my name)" aria-label="Chercher un film">
   <div class="count" id="count"></div>
 </nav>
@@ -200,10 +208,11 @@ const EVENT_WORDS = ["Avant-première", "Théâtre", "Ballet", "Opéra", "Concer
 const FORMATS = ["IMAX", "4DX", "Dolby Cinema", "3D"];
 
 // État des filtres : un ensemble vide = pas de filtre
-const state = { kind: "all", cinemas: new Set(), lang: "all", formats: new Set(), days: 30, query: "" };
+const state = { kind: "all", cinemas: new Set(), lang: "all", formats: new Set(), when: 7, query: "" };
 
 // ---------- Outils ----------
-const today = DATA.generated;
+// Date du jour du lecteur (la page est générée le mercredi mais lue toute la semaine)
+const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 function addDays(iso, n) {
   const d = new Date(iso + "T12:00:00");
   d.setDate(d.getDate() + n);
@@ -217,6 +226,10 @@ function dayLabel(iso) {
 function escapeHtml(text) {
   return String(text ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
+// Même règle que le mail : les films sortent le mercredi, « de la semaine » = sortis dans les 7 derniers jours
+function isComing(film) { return !film.rerelease && (film.release || "") > today; }
+function isNew(film) { return !film.rerelease && !isComing(film) && (film.release || "") >= addDays(today, -6); }
+const dayView = () => typeof state.when === "string";
 function isEvent(showing) {
   return EVENT_WORDS.some(word => (showing.event || "").includes(word));
 }
@@ -234,7 +247,8 @@ function showingMatches(showing) {
   if (showing.time.length > 10 && showing.time < now) return false;
   if (state.cinemas.size && !state.cinemas.has(showing.cinema)) return false;
   if (!matchesLang(showing.version)) return false;
-  if (showing.time.slice(0, 10) > addDays(today, state.days)) return false;
+  const day = showing.time.slice(0, 10);
+  if (dayView() ? day !== state.when : day > addDays(today, state.when)) return false;
   if (state.formats.size) {
     const classic = showing.formats.length === 0 && state.formats.has("Classique");
     if (!classic && !showing.formats.some(f => state.formats.has(f))) return false;
@@ -245,7 +259,8 @@ function filmMatches(film, showings) {
   if (!showings.length) return false;
   if (state.query && !film.title.toLowerCase().includes(state.query)) return false;
   if (state.kind === "rerelease") return film.rerelease;
-  if (state.kind === "new") return !film.rerelease;
+  if (state.kind === "new") return isNew(film);
+  if (state.kind === "coming") return isComing(film);
   if (state.kind === "event") return showings.some(isEvent);
   return true;
 }
@@ -303,15 +318,28 @@ function render() {
     if (filmMatches(film, showings)) kept.push([film, showings]);
   }
 
-  // 2. Sections : ressorties d'abord (la raison d'être de cette page), puis événements, puis le reste
-  const reruns = kept.filter(([film]) => film.rerelease);
-  const events = kept.filter(([film, showings]) => !film.rerelease && showings.every(isEvent));
-  const others = kept.filter(([film, showings]) => !film.rerelease && !showings.every(isEvent));
+  // En vue jour, on lit le programme dans l'ordre de la journée
+  if (dayView()) kept.sort((a, b) => a[1][0].time.localeCompare(b[1][0].time));
+
+  // 2. Sections : ressorties d'abord (la raison d'être de cette page), puis sorties, avant-premières, événements, le reste
+  const reruns = [], fresh = [], coming = [], events = [], others = [];
+  for (const item of kept) {
+    const [film, showings] = item;
+    if (film.rerelease) reruns.push(item);
+    else if (isComing(film)) coming.push(item);
+    else if (isNew(film)) fresh.push(item);
+    else if (showings.every(isEvent)) events.push(item);
+    else others.push(item);
+  }
   const html =
     sectionHtml('Le retour des légendes <span class="emoji">📼</span>', "Legen… wait for it… dary. Les classiques qui repassent sur grand écran.", reruns)
-    + sectionHtml('Événements <span class="emoji">🎭</span>', "Opéra, ballet, théâtre, concerts et avant-premières.", events)
-    + sectionHtml('À l\'affiche <span class="emoji">🍕</span>', "Les nouveautés : prends une pizza, on s'occupe du reste.", others);
-  document.getElementById("main").innerHTML = html
+    + sectionHtml('Sorties de la semaine <span class="emoji">✨</span>', "Tout chaud, comme une pizza qui sort du four.", fresh)
+    + sectionHtml('Prochainement <span class="emoji">🔜</span>', "Avant-premières et préventes : sois le premier, comme Barney sur un costume neuf.", coming)
+    + sectionHtml('Événements <span class="emoji">🎭</span>', "Opéra, ballet, théâtre et concerts.", events)
+    + sectionHtml('Toujours à l\'affiche <span class="emoji">🍕</span>', "Prends une pizza, on s'occupe du reste.", others);
+  const main = document.getElementById("main");
+  main.classList.toggle("dayview", dayView());
+  main.innerHTML = html
     || `<p class="empty">Aucune séance ne correspond. Même Michael Scott n'y croirait pas. 🙈<br>Essaie d'élargir les filtres.</p>`;
 
   const total = kept.reduce((sum, [, showings]) => sum + showings.length, 0);
@@ -322,27 +350,43 @@ function render() {
 // exclusive = un seul choix à la fois (radio) ; sinon multi-choix (vide = tout)
 function addChips(groupId, options, key, exclusive) {
   const group = document.getElementById(groupId);
-  for (const [value, label] of options) {
+  for (const [value, label, disabled] of options) {
     const button = document.createElement("button");
     button.className = "chip";
     button.textContent = label;
+    if (disabled) {
+      button.disabled = true;
+      button.title = "Programme pas encore publié";
+    }
     const isOn = () => exclusive ? state[key] === value : state[key].has(value);
     button.setAttribute("aria-pressed", isOn());
     button.addEventListener("click", () => {
       if (exclusive) state[key] = value;
       else state[key].has(value) ? state[key].delete(value) : state[key].add(value);
-      for (const other of group.querySelectorAll(".chip")) other.dispatchEvent(new Event("sync"));
+      for (const other of document.querySelectorAll(".chip")) other.dispatchEvent(new Event("sync"));
       render();
     });
     button.addEventListener("sync", () => button.setAttribute("aria-pressed", isOn()));
     group.appendChild(button);
   }
 }
-addChips("f-kind", [["all", "Tout"], ["rerelease", "📼 Ressorties"], ["new", "✨ Nouveautés"], ["event", "🎭 Événements"]], "kind", true);
+addChips("f-kind", [["all", "Tout"], ["rerelease", "📼 Ressorties"], ["new", "✨ Sorties de la semaine"], ["coming", "🔜 Prochainement"], ["event", "🎭 Événements"]], "kind", true);
 addChips("f-cinema", Object.keys(CINEMAS).map(name => [name, name.replace("Pathé ", "").replace("UGC ", "")]), "cinemas", false);
 addChips("f-lang", [["all", "Toutes"], ["VF", "VF"], ["VO", "VO / VOST"]], "lang", true);
 addChips("f-format", [["Classique", "Classique"], ...FORMATS.map(f => [f, f])], "formats", false);
-addChips("f-period", [[0, "Aujourd'hui"], [1, "Demain"], [7, "7 jours"], [30, "30 jours"]], "days", true);
+addChips("f-period", [[7, "7 jours"], [30, "30 jours"]], "when", true);
+// Un bouton par jour ; grisé quand aucun cinéma n'a encore publié de séance ce jour-là
+const daysWithShowings = new Set(DATA.films.flatMap(film => film.showings.map(s => s.time.slice(0, 10))));
+const dayOptions = [];
+const lastDay = addDays(DATA.generated, 30);
+for (let n = 0; addDays(today, n) <= lastDay; n++) {
+  const iso = addDays(today, n);
+  const date = new Date(iso + "T12:00:00");
+  const label = n === 0 ? `Auj. ${date.getDate()}` : n === 1 ? `Dem. ${date.getDate()}`
+    : date.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" });
+  dayOptions.push([iso, label, !daysWithShowings.has(iso)]);
+}
+addChips("f-day", dayOptions, "when", true);
 document.getElementById("search").addEventListener("input", event => {
   state.query = event.target.value.trim().toLowerCase();
   render();
@@ -351,7 +395,7 @@ document.getElementById("search").addEventListener("input", event => {
 document.getElementById("legend").innerHTML = Object.entries(CINEMAS)
   .map(([name, color]) => `<span><i class="dot" style="background:${color}"></i>${name}</span>`).join("");
 document.getElementById("footer").textContent =
-  `Here's to the ones who dream 🎹 · Mis à jour le ${new Date(today + "T12:00:00").toLocaleDateString("fr-FR", { dateStyle: "full" })}`;
+  `Here's to the ones who dream 🎹 · Mis à jour le ${new Date(DATA.generated + "T12:00:00").toLocaleDateString("fr-FR", { dateStyle: "full" })}`;
 render();
 </script>
 </body>
