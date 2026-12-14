@@ -2,11 +2,13 @@
 
 Lancement : uv run cine.py
 Avec mise en ligne (docs/ -> GitHub Pages) et envoi du mail : uv run --env-file .env cine.py --mail
+Essai sans rien publier : uv run --env-file .env cine.py --test (tous les mails arrivent chez MAIL_USER)
   .env : MAIL_USER (Gmail d'envoi), MAIL_PASSWORD (mot de passe d'application),
          MAIL_TO="moi@x.fr:Pathé Wilson;alex@y.fr:UGC Montaudran" (cinéma facultatif = tous)
 Écrit seances.json (séances brutes), annees.json (cache Wikidata) et cine.html (la page à ouvrir dans le navigateur, gabarit template.html).
 """
 
+import argparse
 import html
 import json
 import logging
@@ -15,7 +17,6 @@ import re
 import shutil
 import smtplib
 import subprocess
-import sys
 import time
 import unicodedata
 import urllib.error
@@ -49,6 +50,14 @@ WIKIDATA_QUERY = """SELECT (MIN(YEAR(?date)) AS ?year) (GROUP_CONCAT(DISTINCT ?d
   ?film wdt:P31/wdt:P279* wd:Q11424; wdt:P577 ?date; wdt:P57 ?director.
   ?director rdfs:label ?directorLabel. FILTER(LANG(?directorLabel) IN ("fr", "en"))
 } GROUP BY ?film"""
+
+
+def parse_arguments():
+    parser = argparse.ArgumentParser(description="Récupère les séances de cinéma Pathé et UGC.")
+    # store_true : l'option seule vaut True, absente False (pas besoin de type=bool)
+    parser.add_argument("--mail", action="store_true", help="met la page en ligne et envoie les mails")
+    parser.add_argument("--test", action="store_true", help="envoie tous les mails à MAIL_USER, sans mettre la page en ligne")
+    return parser.parse_args()
 
 
 def fetch(url, params=None, user_agent=USER_AGENT):
@@ -113,20 +122,22 @@ def pathe_showings(start, end):
                     continue
                 for seance in seances:
                     tags = seance["tags"]
-                    rows.append({
-                        "cinema": cinema_name,
-                        "title": film["title"],
-                        "original_title": film.get("originalTitle") or film["title"],
-                        "time": seance["time"][:16],
-                        "version": seance["version"].upper(),
-                        "formats": [label for tag, label in PATHE_FORMATS.items() if tag in tags],
-                        "event": "Avant-première" if "AVP" in tags else event,
-                        "link": seance["refCmd"],
-                        "release": (film["releaseAt"] or {}).get("FR_FR"),
-                        "internal_ref": film.get("refVista"),
-                        "poster": (film.get("posterPath") or {}).get("md"),
-                        "directors": film.get("directors"),
-                    })
+                    rows.append(
+                        {
+                            "cinema": cinema_name,
+                            "title": film["title"],
+                            "original_title": film.get("originalTitle") or film["title"],
+                            "time": seance["time"][:16],
+                            "version": seance["version"].upper(),
+                            "formats": [label for tag, label in PATHE_FORMATS.items() if tag in tags],
+                            "event": "Avant-première" if "AVP" in tags else event,
+                            "link": seance["refCmd"],
+                            "release": (film["releaseAt"] or {}).get("FR_FR"),
+                            "internal_ref": film.get("refVista"),
+                            "poster": (film.get("posterPath") or {}).get("md"),
+                            "directors": film.get("directors"),
+                        }
+                    )
         logger.info("%s : %s séances", cinema_name, len(rows) - count_before)
     return rows
 
@@ -150,22 +161,24 @@ def ugc_showings(start, end):
                 # 2. Chaque séance est une balise avec ses infos en attributs data-*
                 for tag in re.findall(r'data-showing="[^>]*>', block):
                     attrs = dict(re.findall(r'data-([a-zA-Z]+)="([^"]*)"', tag))
-                    room = re.search(r"screening-room\">\s*([^<]*?)\s*<", block[block.find(tag):])
-                    rows.append({
-                        "cinema": cinema_name,
-                        "title": html.unescape(attrs["film"]).title(),
-                        "original_title": html.unescape(attrs["film"]),
-                        "time": f"{day.isoformat()} {attrs['seanceHour']}",
-                        "version": attrs["version"].upper(),
-                        "formats": [],  # ponytail: UGC n'affiche que la salle, pas le format ; à ajouter si un UGC IMAX/4DX entre dans la liste
-                        "event": html.unescape(attrs.get("labelNom") or "") or None,
-                        "link": f"https://www.ugc.fr/reservationSeances.html?id={attrs['showing']}",
-                        "release": html.unescape(release.group(1)).strip() if release else None,
-                        "internal_ref": attrs["filmId"],
-                        "room": room.group(1) if room else None,
-                        "poster": poster.group(1) if poster else None,
-                        "directors": html.unescape(directors.group(1)).strip() if directors else None,
-                    })
+                    room = re.search(r"screening-room\">\s*([^<]*?)\s*<", block[block.find(tag) :])
+                    rows.append(
+                        {
+                            "cinema": cinema_name,
+                            "title": html.unescape(attrs["film"]).title(),
+                            "original_title": html.unescape(attrs["film"]),
+                            "time": f"{day.isoformat()} {attrs['seanceHour']}",
+                            "version": attrs["version"].upper(),
+                            "formats": [],  # ponytail: UGC n'affiche que la salle, pas le format ; à ajouter si un UGC IMAX/4DX entre dans la liste
+                            "event": html.unescape(attrs.get("labelNom") or "") or None,
+                            "link": f"https://www.ugc.fr/reservationSeances.html?id={attrs['showing']}",
+                            "release": html.unescape(release.group(1)).strip() if release else None,
+                            "internal_ref": attrs["filmId"],
+                            "room": room.group(1) if room else None,
+                            "poster": poster.group(1) if poster else None,
+                            "directors": html.unescape(directors.group(1)).strip() if directors else None,
+                        }
+                    )
             logger.info("%s %s : %s séances", cinema_name, day.isoformat(), len(rows) - count_before)
         day += timedelta(days=1)
     return rows
@@ -225,9 +238,18 @@ def summarize(rows, today):
     # 1. Regroupement des séances de tous les cinémas par titre
     films = {}
     for row in rows:
-        film = films.setdefault(normalize(row["title"]), {
-            "title": row["title"], "poster": row["poster"], "directors": None, "years": [], "releases": [], "old_ref": False, "showings": [],
-        })
+        film = films.setdefault(
+            normalize(row["title"]),
+            {
+                "title": row["title"],
+                "poster": row["poster"],
+                "directors": None,
+                "years": [],
+                "releases": [],
+                "old_ref": False,
+                "showings": [],
+            },
+        )
         if row["cinema"].startswith("Pathé"):  # titres Pathé mieux écrits que les MAJUSCULES UGC
             film["title"] = row["title"]
         film["poster"] = film["poster"] or row["poster"]
@@ -321,19 +343,23 @@ def table_row(film, showings):
     formats = sorted({fmt for showing in showings for fmt in showing["formats"]})
     year = f' <span style="color:#888">({film["origin_year"]})</span>' if film["origin_year"] else ""
     cell = 'style="padding:6px 10px;border-bottom:1px solid #eee"'
-    return (f"<tr><td {cell}><b>{html.escape(film['title'])}</b>{year}</td>"
-            f"<td {cell}>{WEEKDAYS[day.weekday()]} {day.day}/{day.month}{hour}</td>"
-            f'<td {cell} align="center">{len(showings)}</td>'
-            f"<td {cell}>{' / '.join(languages)}</td>"
-            f"<td {cell}>{' '.join(formats)}</td></tr>")
+    return (
+        f"<tr><td {cell}><b>{html.escape(film['title'])}</b>{year}</td>"
+        f"<td {cell}>{WEEKDAYS[day.weekday()]} {day.day}/{day.month}{hour}</td>"
+        f'<td {cell} align="center">{len(showings)}</td>'
+        f"<td {cell}>{' / '.join(languages)}</td>"
+        f"<td {cell}>{' '.join(formats)}</td></tr>"
+    )
 
 
 def table(title, items):
     """Un titre et son tableau ; rien si la liste est vide."""
     if not items:
         return ""
-    head = "".join(f'<th align="left" style="padding:6px 10px;background:#ffd23f">{name}</th>'
-                   for name in ["Film", "Prochaine séance", "Séances", "Langues", "Formats"])
+    head = "".join(
+        f'<th align="left" style="padding:6px 10px;background:#ffd23f">{name}</th>'
+        for name in ["Film", "Prochaine séance", "Séances", "Langues", "Formats"]
+    )
     rows = "".join(table_row(film, showings) for film, showings in items)
     return f'<h2 style="font-family:sans-serif">{title}</h2><table style="border-collapse:collapse;font-family:sans-serif;font-size:14px">{head}{rows}</table>'
 
@@ -369,13 +395,13 @@ def build_mail(films, cinema, today):
     body += table("✨ Sorties de la semaine", new)
     body += table("🔜 Prochainement (avant-premières)", coming)
     body += table("🎬 Toujours à l'affiche", still)
-    body += ('<p style="font-family:sans-serif">Tous les cinémas, les horaires et les liens de réservation : '
-             f'<a href="{SITE_URL}">{SITE_URL}</a></p>')
+    body += f'<p style="font-family:sans-serif">Tous les cinémas, les horaires et les liens de réservation : <a href="{SITE_URL}">{SITE_URL}</a></p>'
     return subject, body
 
 
-def send_mail(films, today, attach_page):
-    """Un mail par destinataire, sur son cinéma. MAIL_USER, MAIL_PASSWORD (mot de passe d'application) et MAIL_TO viennent du .env."""
+def send_mail(films, today, attach_page, test):
+    """Un mail par destinataire, sur son cinéma. MAIL_USER, MAIL_PASSWORD (mot de passe d'application) et MAIL_TO viennent du .env.
+    En test, chaque mail part chez MAIL_USER, avec le vrai destinataire dans le sujet pour savoir quelle version on lit."""
     recipients = parse_recipients(os.environ.get("MAIL_TO") or os.environ["MAIL_USER"])
 
     with smtplib.SMTP_SSL("smtp.gmail.com", 465) as smtp:
@@ -384,10 +410,13 @@ def send_mail(films, today, attach_page):
         for address, cinema in recipients:
             # Mail en HTML ; la page complète (tous cinémas) est en ligne, lien en bas du mail
             subject, body = build_mail(films, cinema, today)
+            to = os.environ["MAIL_USER"] if test else address
+            if test:
+                subject = f"[TEST pour {address}] {subject}"
             message = EmailMessage()
             message["Subject"] = subject
             message["From"] = os.environ["MAIL_USER"]
-            message["To"] = address
+            message["To"] = to
             message.set_content(f"Ce mail est en HTML. Toutes les séances : {SITE_URL}")
             message.add_alternative(body, subtype="html")
             if attach_page:
@@ -395,7 +424,7 @@ def send_mail(films, today, attach_page):
                 with open("cine.html", "rb") as file:
                     message.add_attachment(file.read(), maintype="text", subtype="html", filename=f"{today:%Y%m%d}_cine.html")
             smtp.send_message(message)
-            logger.info("Mail envoyé à %s (%s) : %s", address, cinema or "tous les cinémas", subject)
+            logger.info("Mail envoyé à %s (%s) : %s", to, cinema or "tous les cinémas", subject)
 
 
 def publish(today):
@@ -415,6 +444,7 @@ def publish(today):
 
 
 def main():
+    args = parse_arguments()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
     today = date.today()
     start, end = today.isoformat(), (today + timedelta(days=DAYS_AHEAD)).isoformat()
@@ -424,9 +454,10 @@ def main():
     with open("seances.json", "w") as file:
         json.dump(rows, file, ensure_ascii=False, indent=1)
     films = render(rows, today)
-    if "--mail" in sys.argv:
-        published = publish(today)
-        send_mail(films, today, attach_page=not published)
+    if args.mail or args.test:
+        # En test, rien ne part sur GitHub : la page voyage en pièce jointe
+        published = publish(today) if not args.test else False
+        send_mail(films, today, attach_page=not published, test=args.test)
     logger.info("Terminé")
 
 
