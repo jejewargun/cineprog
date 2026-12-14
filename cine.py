@@ -22,6 +22,7 @@ import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from email.message import EmailMessage
 
@@ -89,25 +90,33 @@ def normalize(title):
 def pathe_showings(start, end):
     """Toutes les séances Pathé entre start et end (dates ISO), une ligne par séance."""
     rows = []
-    films = {}  # détail d'un film, partagé entre les deux cinémas
+    films = {}  # détail d'un film (requête en cours ou finie), partagé entre les deux cinémas
+    pool = ThreadPoolExecutor(max_workers=6)  # 6 requêtes à la fois : bien plus rapide, sans assommer Pathé
     for cinema_slug, cinema_name in PATHE_CINEMAS.items():
         # 1. Films programmés dans ce cinéma, avec leurs jours de séance
         shows = json.loads(fetch(f"https://www.pathe.fr/api/cinema/{cinema_slug}/shows", {"language": "fr"}))["shows"]
         programmed = {slug: info for slug, info in shows.items() if any(start <= day <= end for day in info["days"])}
         logger.info("%s : %s films programmés, récupération des horaires", cinema_name, len(programmed))
         count_before = len(rows)
+
+        # 2. On lance d'un coup toutes les requêtes de ce cinéma (détail + horaires de chaque film),
+        # elles tournent en parallèle pendant qu'on lit les réponses dans l'ordre
+        showtimes_requests = {}
+        for film_slug in programmed:
+            if film_slug not in films:
+                films[film_slug] = pool.submit(fetch, f"https://www.pathe.fr/api/show/{film_slug}", {"language": "fr"})
+            showtimes_requests[film_slug] = pool.submit(fetch, f"https://www.pathe.fr/api/show/{film_slug}/showtimes/{cinema_slug}", {"language": "fr"})
+
         for film_slug, info in programmed.items():
             days = [day for day in info["days"] if start <= day <= end]
 
-            # 2. Détail du film (titre original, date de sortie, numéro interne)
-            if film_slug not in films:
-                films[film_slug] = json.loads(fetch(f"https://www.pathe.fr/api/show/{film_slug}", {"language": "fr"}))
-            film = films[film_slug]
+            # 3. Détail du film (titre original, date de sortie, numéro interne) ; result() attend la réponse
+            film = json.loads(films[film_slug].result())
             event = info["days"][days[0]].get("flag")  # Théâtre, Ballet, Avant-première, IMAX...
 
-            # 3. Horaires précis de ce film dans ce cinéma
+            # 4. Horaires précis de ce film dans ce cinéma (result() relance l'erreur HTTP s'il y en a eu une)
             try:
-                showtimes = json.loads(fetch(f"https://www.pathe.fr/api/show/{film_slug}/showtimes/{cinema_slug}", {"language": "fr"}))
+                showtimes = json.loads(showtimes_requests[film_slug].result())
             except urllib.error.HTTPError:
                 # Pathé répond 403 tant que les horaires ne sont pas publiés : on garde le jour, sans l'heure
                 logger.info("  %s : horaires pas encore publiés, jours seulement", film["title"])
@@ -139,6 +148,7 @@ def pathe_showings(start, end):
                         }
                     )
         logger.info("%s : %s séances", cinema_name, len(rows) - count_before)
+    pool.shutdown()
     return rows
 
 
