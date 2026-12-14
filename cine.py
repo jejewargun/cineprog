@@ -3,6 +3,7 @@
 Lancement : uv run cine.py
 Avec mise en ligne (docs/ -> GitHub Pages) et envoi du mail : uv run --env-file .env cine.py --mail
 Essai sans rien publier : uv run --env-file .env cine.py --test (tous les mails arrivent chez MAIL_USER)
+Simuler un autre jour (ex. le mail du mercredi) : ajouter --date 2026-12-16
   .env : MAIL_USER (Gmail d'envoi), MAIL_PASSWORD (mot de passe d'application),
          MAIL_TO="moi@x.fr:Pathé Wilson;alex@y.fr:UGC Montaudran" (cinéma facultatif = tous)
 Écrit seances.json (séances brutes), annees.json (cache Wikidata) et cine.html (la page à ouvrir dans le navigateur, gabarit template.html).
@@ -58,6 +59,8 @@ def parse_arguments():
     # store_true : l'option seule vaut True, absente False (pas besoin de type=bool)
     parser.add_argument("--mail", action="store_true", help="met la page en ligne et envoie les mails")
     parser.add_argument("--test", action="store_true", help="envoie tous les mails à MAIL_USER, sans mettre la page en ligne")
+    # type=date.fromisoformat : argparse convertit "2026-12-16" en date et refuse une date mal écrite
+    parser.add_argument("--date", type=date.fromisoformat, default=date.today(), help="fait comme si on était ce jour-là (AAAA-MM-JJ)")
     return parser.parse_args()
 
 
@@ -459,7 +462,7 @@ def main():
     if (args.mail or args.test) and "MAIL_USER" not in os.environ:
         raise SystemExit("MAIL_USER absent : lance avec  uv run --env-file .env cine.py --mail (ou --test)")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
-    today = date.today()
+    today = args.date
     start, end = today.isoformat(), (today + timedelta(days=DAYS_AHEAD)).isoformat()
     logger.info("Séances du %s au %s", start, end)
     rows = pathe_showings(start, end) + ugc_showings(start, end)
