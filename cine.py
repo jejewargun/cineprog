@@ -445,6 +445,9 @@ def publish(today):
 
 def main():
     args = parse_arguments()
+    # Vérifié avant le téléchargement (~1 min) plutôt qu'au moment d'envoyer
+    if (args.mail or args.test) and "MAIL_USER" not in os.environ:
+        raise SystemExit("MAIL_USER absent : lance avec  uv run --env-file .env cine.py --mail (ou --test)")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
     today = date.today()
     start, end = today.isoformat(), (today + timedelta(days=DAYS_AHEAD)).isoformat()
