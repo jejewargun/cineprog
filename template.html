@@ -70,15 +70,16 @@
   /* ---------- Filtres ---------- */
   .filters {
     position: sticky; top: 0; z-index: 5;
-    margin: 18px auto 0; max-width: 1180px;
-    padding: 12px 16px;
+    margin: 18px auto 0; max-width: 1320px;
+    padding: 12px 20px;
     background: rgba(18, 14, 36, .92);
     backdrop-filter: blur(8px);
     border-bottom: 3px solid var(--ink);
-    display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center;
+    display: flex; flex-wrap: wrap; gap: 10px 30px; align-items: center;
   }
   .group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  .group > span { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-right: 2px; }
+  /* étiquettes en lettrage BD, plus lisibles que le petit gris d'avant */
+  .group > span { font: 18px/1 Bangers, Impact, sans-serif; letter-spacing: .06em; color: var(--popcorn); text-shadow: 2px 2px 0 var(--ink); margin-right: 4px; }
   .chip {
     font: 600 13px Inter, sans-serif;
     color: var(--text);
@@ -96,12 +97,20 @@
   input[type="search"] {
     font: 14px Inter, sans-serif; color: var(--text);
     background: var(--panel); border: 2px solid var(--ink); border-radius: 999px;
-    padding: 6px 14px; min-width: 200px;
+    padding: 6px 14px; flex: 1 1 180px; min-width: 0; max-width: 360px;
   }
   .count { margin-left: auto; color: var(--muted); font-size: 13px; }
-  /* bande de jours : une ligne qui défile au doigt, comme sur les applis de réservation */
-  .daystrip { flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto; padding: 2px 4px 6px 0; scrollbar-width: thin; scrollbar-color: var(--muted) transparent; }
-  .daystrip .chip { white-space: nowrap; }
+  /* Quand + Jour partagent une ligne pour gagner de la hauteur */
+  .when { flex-basis: 100%; display: flex; gap: 6px 18px; align-items: center; min-width: 0; }
+  /* bande de jours : une ligne qui défile au doigt (ou à la molette), comme sur les applis de réservation.
+     Pas de barre de défilement : un fondu à droite suffit à montrer qu'il y a une suite */
+  .daystrip { flex-wrap: nowrap; overflow-x: auto; min-width: 0; padding: 2px 4px 5px 0; scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
+  .daystrip::-webkit-scrollbar { display: none; }
+  .daystrip .chip { white-space: nowrap; flex: none; }
+  .when > .group:first-child { flex: none; }
+  .badge.release { background: var(--text); }
   .chip:disabled { opacity: .35; cursor: default; transform: none; }
   .dayview .seance { font-size: 14px; padding: 6px 10px; }
   .dayview .seance b { font-size: 16px; }
@@ -167,8 +176,16 @@
     .grid { grid-template-columns: 1fr; }
     .card { grid-template-columns: 80px 1fr; }
     .poster { width: 80px; }
-    .count { margin-left: 0; }
-    .filters { position: static; }  /* collée en haut, elle mangerait tout l'écran du téléphone */
+    .filters { position: static; padding: 10px 12px; gap: 8px 12px; }  /* collée en haut, elle mangerait tout l'écran du téléphone */
+    /* une ligne par groupe qui défile au doigt, au lieu de 2-3 lignes de puces empilées */
+    .filters > .group { flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto; padding: 2px 4px 5px 0; scrollbar-width: none;
+      -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+      mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
+    .filters > .group .chip { white-space: nowrap; flex: none; }
+    input[type="search"] { max-width: none; }
+    /* trop étroit pour Quand + Jour côte à côte : la bande de jours passe sur sa propre ligne */
+    .when { flex-wrap: wrap; }
+    .daystrip { flex-basis: 100%; }
   }
   @media (prefers-reduced-motion: reduce) { .marquee::before, .marquee::after { animation: none; } }
 </style>
@@ -185,10 +202,12 @@
   <div class="group" id="f-cinema"><span>Où</span></div>
   <div class="group" id="f-lang"><span>Langue</span></div>
   <div class="group" id="f-format"><span>Format</span></div>
-  <div class="group" id="f-period"><span>Quand</span></div>
-  <div class="group daystrip" id="f-day"><span>Jour</span></div>
   <input type="search" id="search" placeholder="Chercher un film… (say my name)" aria-label="Chercher un film">
   <div class="count" id="count"></div>
+  <div class="when">
+    <div class="group" id="f-period"><span>Quand</span></div>
+    <div class="group daystrip" id="f-day"><span>Jour</span></div>
+  </div>
 </nav>
 
 <main id="main"></main>
@@ -222,6 +241,10 @@ function dayLabel(iso) {
   if (iso === today) return "Aujourd'hui";
   if (iso === addDays(today, 1)) return "Demain";
   return new Date(iso + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "short" });
+}
+// "2026-12-09" -> "9 déc."
+function shortDate(iso) {
+  return new Date(iso + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
 }
 function escapeHtml(text) {
   return String(text ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -281,6 +304,7 @@ function cardHtml(film, showings) {
   // 1. Badges : année de ressortie, formats et événements présents dans les séances filtrées
   const badges = [];
   if (film.rerelease) badges.push(`<span class="badge year">★ Ressortie${film.origin_year ? " · " + film.origin_year : ""}</span>`);
+  else if (film.release) badges.push(`<span class="badge release">Sortie ${shortDate(film.release)}</span>`);
   for (const f of FORMATS) if (showings.some(s => s.formats.includes(f))) badges.push(`<span class="badge fmt">${f}</span>`);
   const events = new Set(showings.filter(s => s.event && !FORMATS.some(f => s.event.toUpperCase() === f.toUpperCase())).map(s => s.event));
   for (const e of events) badges.push(`<span class="badge ${isEvent({ event: e }) ? "event" : ""}">${escapeHtml(e)}</span>`);
@@ -343,7 +367,7 @@ function render() {
     || `<p class="empty">Aucune séance ne correspond. Même Michael Scott n'y croirait pas. 🙈<br>Essaie d'élargir les filtres.</p>`;
 
   const total = kept.reduce((sum, [, showings]) => sum + showings.length, 0);
-  document.getElementById("count").textContent = `${kept.length} films · ${total} séances`;
+  document.getElementById("count").textContent = `${kept.length} film${kept.length > 1 ? "s" : ""} · ${total} séance${total > 1 ? "s" : ""}`;
 }
 
 // ---------- Boutons de filtre ----------
@@ -364,6 +388,10 @@ function addChips(groupId, options, key, exclusive) {
       if (exclusive) state[key] = value;
       else state[key].has(value) ? state[key].delete(value) : state[key].add(value);
       for (const other of document.querySelectorAll(".chip")) other.dispatchEvent(new Event("sync"));
+      // la puce cliquée est recentrée dans sa ligne défilante (sinon elle peut rester dans le fondu de droite) ;
+      // pas de scrollIntoView, qui ferait aussi bouger la page
+      const row = button.parentElement.getBoundingClientRect(), chip = button.getBoundingClientRect();
+      button.parentElement.scrollLeft += chip.left - row.left - (row.width - chip.width) / 2;
       render();
     });
     button.addEventListener("sync", () => button.setAttribute("aria-pressed", isOn()));
@@ -387,6 +415,14 @@ for (let n = 0; addDays(today, n) <= lastDay; n++) {
   dayOptions.push([iso, label, !daysWithShowings.has(iso)]);
 }
 addChips("f-day", dayOptions, "when", true);
+// Sans barre de défilement visible, la molette verticale fait défiler la bande de jours à la souris
+const dayStrip = document.getElementById("f-day");
+dayStrip.addEventListener("wheel", event => {
+  if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;  // pavé tactile horizontal : laisser faire
+  const before = dayStrip.scrollLeft;
+  dayStrip.scrollLeft += event.deltaY;
+  if (dayStrip.scrollLeft !== before) event.preventDefault();  // au bout de la bande, la molette refait défiler la page
+}, { passive: false });
 document.getElementById("search").addEventListener("input", event => {
   state.query = event.target.value.trim().toLowerCase();
   render();
